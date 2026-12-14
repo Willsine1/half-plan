@@ -52,7 +52,7 @@
   }
   function strengthA(w) {
     if (w === 10 || w >= 18) return null; // skipped in Chilly week and the last two weeks
-    if (w <= 4) return { key: "lower", note: "Do your physio exercises in place of session A, or session A with bodyweight only if your physio is happy with it." };
+    if (w <= 4) return { key: "lower", when: "After the run", note: "Do your physio exercises in place of session A, or session A with bodyweight only if your physio is happy with it." };
     return { key: "lower", note: "Make it a little harder every week or two, as long as Thursday intervals still feel good: add reps, slow the lowering, then move to split squats with the dumbbells and single leg deadlifts with the 25 lb kettlebell." };
   }
   const strengthB = (w, pm) => ({ key: "upper", when: pm ? "Between the two runs" : "After the run",
@@ -108,5 +108,19 @@
       ] },
     },
     weeks,
+
+    // Optional morning walk, every day from the start to race day.
+    // Shown above the day's run; never counted in progress.
+    walks: {
+      from: "2026-12-21",
+      to: "2027-05-02",
+      label: "Morning walk (optional)",
+      pace: "easy pace",
+      minutes: d => {
+        const dow = d.getDay();                      // 0 = Sunday, 2 = Tuesday
+        if (dow === 0 || dow === 2) return "20–30 min";
+        return d <= new Date(2027, 0, 3) ? "30–40 min" : "40–50 min";
+      },
+    },
   };
 })();

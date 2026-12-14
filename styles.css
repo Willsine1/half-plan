@@ -136,3 +136,10 @@ main { padding-bottom: 40px; touch-action: pan-y; }
 .what .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
 .what .kind.race { color: #d4a000; }
 .snote { margin: 12px 0 0 58px; font-size: 14px; color: var(--muted); background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+
+.what .kind.walk { color: #1f9e8f; }
+@media (prefers-color-scheme: dark) { .what .kind.walk { color: #4fd1c1; } }
+.item.walk:not(.done) .check { border-style: dashed; }
+.item.walk.done .check { background: #1f9e8f; border-color: #1f9e8f; }
+.walk-count { font-size: 14px; color: var(--muted); margin-top: 6px; }
+.week-day > header > b { font-size: 17px; padding: 6px 0; }

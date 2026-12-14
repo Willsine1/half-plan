@@ -50,6 +50,15 @@
     ];
     return DAYS.flatMap((_, i) => dayItems(n, i));
   }
+  // Optional morning walks: not part of any progress bar or day status
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  function walkFor(d, title) {
+    const W = P.walks;
+    if (!W || d < parse(W.from) || d > parse(W.to)) return null;
+    return { id: `walk-${iso(d)}`, kind: "walk", type: title || W.label, mins: W.minutes(d), pace: W.pace };
+  }
+  const walkHTML = (d, title) => { const it = walkFor(d, title); return it ? itemHTML(it) : ""; };
+  const strip = h => h.replace(/^<div class="card">|<\/div>$/g, "");
   const allItems = () => Array.from({ length: N }, (_, k) => weekItems(k + 1)).flat();
 
   // ── storage ──
@@ -67,7 +76,10 @@
   function itemHTML(it) {
     const isDone = !!done[it.id];
     let body;
-    if (it.kind === "run") {
+    if (it.kind === "walk") {
+      body = `<span class="kind walk">Walk · optional</span><h3>${esc(it.type)}</h3>
+        <div class="meta"><b>${esc(it.mins)}</b> · ${esc(it.pace)}</div>`;
+    } else if (it.kind === "run") {
       const label = (it.race ? "Race" : "Run") + (it.when ? ` · ${it.when}` : "");
       body = `<span class="kind${it.race ? " race" : ""}">${label}</span><h3>${esc(it.type || "Run")}</h3>
         <div class="meta"><b>${esc(it.km)} km</b>${it.pace ? ` · ${esc(it.pace)}` : ""}</div>${it.sub ? `<div class="sub">${esc(it.sub)}</div>` : ""}`;
@@ -80,7 +92,7 @@
       ? (it.note ? `<p class="snote">${esc(it.note)}</p>` : "") +
         (it.exercises.length ? `<ul class="ex">${it.exercises.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : "")
       : "";
-    return `<div class="card"><button class="item${isDone ? " done" : ""}" data-id="${it.id}" role="checkbox" aria-checked="${isDone}">
+    return `<div class="card"><button class="item${it.kind === "walk" ? " walk" : ""}${isDone ? " done" : ""}" data-id="${it.id}" role="checkbox" aria-checked="${isDone}">
       <span class="check">${CHECK}</span><span class="what">${body}</span></button>${ex}</div>`;
   }
 
@@ -102,6 +114,8 @@
     $("planBar").style.width = `${pct(all)}%`;
     $("weekPct").textContent = wk.length ? `${wk.filter(x => done[x.id]).length} of ${wk.length}` : "—";
     $("weekBar").style.width = `${pct(wk)}%`;
+    const walks = DAYS.filter((_, i) => done[`walk-${iso(addDays(ws, i))}`]).length;
+    $("walkCount").textContent = `🚶 ${walks} morning walk${walks === 1 ? "" : "s"} this week`;
     $("weekTitle").textContent = `Week ${n} of ${N}`;
     $("weekRange").textContent = [`${fmt(ws, { month: "short", day: "numeric" })} – ${fmt(addDays(ws, 6), { month: "short", day: "numeric" })}`,
       w.phase, w.totalKm && `${w.totalKm} km`].filter(Boolean).join(" · ");
@@ -128,6 +142,7 @@
       const isRace = sameDay(sel, RACE);
       html += `<div class="day-head"><h2>${isRace ? "🏁 Race day" : fmt(sel, { weekday: "long" })}</h2>
         <p>${fmt(sel, { month: "long", day: "numeric", year: "numeric" })}${sameDay(sel, t) ? " · Today" : ""}</p></div>`;
+      html += walkHTML(sel);
       if (w.flexible) {
         html += `<div class="card note">${esc(w.note || "Flexible week")}. Fit these in on any days you like and tick them off as you go.</div>`;
         html += wk.map(itemHTML).join("") || restHTML("Nothing planned this week");
@@ -137,13 +152,18 @@
       }
     } else if (w.flexible) {
       html += `<div class="card note">${esc(w.note || "Flexible week")}</div>` + (wk.map(itemHTML).join("") || restHTML("Nothing planned this week"));
+      html += `<section class="card week-day"><header><b>Morning walks (optional)</b></header>${DAYS.map((_, i) => {
+        const d = addDays(ws, i);
+        return strip(walkHTML(d, fmt(d, { weekday: "long", month: "short", day: "numeric" })));
+      }).join("")}</section>`;
     } else {
       html += DAYS.map((_, i) => {
         const d = addDays(ws, i), items = dayItems(n, i);
-        const rows = items.map(it => itemHTML(it).replace(/^<div class="card">|<\/div>$/g, "")).join("");
+        const walk = strip(walkHTML(d));
+        const rows = items.map(it => strip(itemHTML(it))).join("");
         return `<section class="card week-day${sameDay(d, t) ? " is-today" : ""}"><header>
           <button data-goto="${i}">${fmt(d, { weekday: "long" })}</button><span>${fmt(d, { month: "short", day: "numeric" })}</span></header>
-          ${rows || `<div class="empty">Rest${(w.days[DAYS[i]] || {}).note ? ` · ${esc(w.days[DAYS[i]].note.replace(/^Optional: /, "optional "))}` : ""}</div>`}</section>`;
+          ${walk}${rows || `<div class="empty">Rest${(w.days[DAYS[i]] || {}).note ? ` · ${esc(w.days[DAYS[i]].note.replace(/^Optional: /, "optional "))}` : ""}</div>`}</section>`;
       }).join("");
     }
     $("main").innerHTML = html;
