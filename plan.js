@@ -1,0 +1,112 @@
+// ─────────────────────────────────────────────────────────────
+// Training plan: "Winter plan toward a 1:35 spring half" (Dec 11, 2026)
+// This is the only file that holds the plan. Dates are worked out from
+// `start` (Monday of week 1). Edit the WEEKS table to change the plan.
+// ─────────────────────────────────────────────────────────────
+(() => {
+  // Training paces from the plan's pace table, by phase
+  const easyPace = w => w <= 6 ? "5:35–6:05/km" : "5:30–6:00/km";
+  const longPace = w => w <= 4 ? "5:35–6:05/km" : w <= 6 ? "5:25–5:50/km" : w <= 15 ? "5:20–5:45/km" : "5:15–5:40/km";
+  const phase = w => w <= 4 ? "Easy return" : w <= 9 ? "Build" : w <= 11 ? "Chilly checkpoint" : w <= 17 ? "Race specific" : "Taper";
+
+  // Week-by-week table from the plan. km, or [km, workout]. 0 = off.
+  //  wk  Tue tempo                              Thu AM intervals                              PM  Sat  Sun long                                  Total
+  const WEEKS = [
+    [1,  5,                                      5,                                            0,  5,   9,                                          24],
+    [2,  6,                                      5,                                            0,  5,   10,                                         26],
+    [3,  6,                                      6,                                            0,  5,   11,                                         28],
+    [4,  7,                                      6,                                            0,  6,   11,                                         30],
+    [5,  [8, "easy with 6×20 sec strides"],      [7, "easy with 6×20 sec strides"],            3,  6,   12,                                         36],
+    [6,  [8, "3K at 4:50/km"],                   [7, "6×20 sec hill strides"],                 4,  7,   13,                                         39],
+    [7,  [9, "4K at 4:45/km"],                   [8, "6×400 m at 4:15/km, 200 m jog"],          4,  7,   14,                                         42],
+    [8,  [8, "3×1.5K at 4:40/km, 2 min jog"],    [7, "8×1 min hard, 1 min easy"],              4,  6,   12,                                         37],
+    [9,  [10, "5K at 4:40/km"],                  [8, "5×800 m at 4:10/km, 400 m jog"],          5,  7,   15,                                         45],
+    [10, [8, "3K at 4:40/km"],                   [6, "easy with 6 strides"],                   0,  4,   "chilly",                                   41],
+    [11, [8, "easy with 6 strides"],             [7, "6×400 m relaxed at 4:10/km"],             4,  5,   14,                                         38],
+    [12, [11, "6K at 4:35/km"],                  [10, "6×1K at 4:05/km"],                       5,  8,   17,                                         51],
+    [13, [11, "3×2K at 4:32/km, 2 min jog"],     [10, "5×1.6K at 4:10/km"],                     6,  9,   [19, "last 5K at 4:35/km"],                 55],
+    [14, [12, "7K at 4:32/km"],                  [10, "8×800 m at 4:00/km"],                    6,  9,   [20, "2×4K at 4:30/km in the middle"],      57],
+    [15, [10, "5K at 4:30/km"],                  [8, "6×600 m at 3:58/km"],                     5,  7,   15,                                         45],
+    [16, [12, "2×4K at 4:30/km, 3 min jog"],     [10, "5×1K at 4:00/km"],                       6,  9,   [21, "last 8K at 4:30/km"],                 58],
+    [17, [12, "8K at 4:30/km"],                  [10, "6×1K at 4:00/km"],                       6,  9,   [19, "10K at 4:30/km"],                     56],
+    [18, [10, "5K at 4:28/km"],                  [8, "5×800 m at 4:00/km"],                     5,  8,   [14, "4K at 4:30/km"],                      45],
+    [19, [8, "3×1K at 4:30/km"],                 [5, "easy with 4 strides"],                   0,  3,   "race",                                     38],
+  ];
+
+  const WU = "Includes warm-up and cool-down";
+  const isEasy = v => typeof v === "number" || /^easy/.test(v[1]);
+  const km = v => typeof v === "number" ? v : v[0];
+
+  function quality(v, type, w) {
+    if (isEasy(v)) return { type: typeof v === "number" ? "Easy run" : "Easy run + strides", km: km(v),
+      pace: typeof v === "number" ? easyPace(w) : `${v[1].replace(/^easy /, "")} · ${easyPace(w)}` };
+    return { type, km: v[0], pace: v[1], sub: WU };
+  }
+  function long(v, w) {
+    if (v === "chilly") return { type: "Race: Chilly Half, Burlington", km: 21.1, race: true,
+      pace: "First 15K at 4:45/km, then race the last 6K", sub: "10:05 AM start" };
+    if (v === "race") return { type: "Race day: Toronto half", km: 21.1, race: true,
+      pace: "4:32/km to 5K, goal pace 4:30/km to 18K, then whatever is left" };
+    if (typeof v === "number") return { type: "Long run", km: v, pace: longPace(w) };
+    return { type: "Long run", km: v[0], pace: `${v[1]}, the rest ${longPace(w)}` };
+  }
+  function strengthA(w) {
+    if (w === 10 || w >= 18) return null; // skipped in Chilly week and the last two weeks
+    if (w <= 4) return { key: "lower", note: "Do your physio exercises in place of session A, or session A with bodyweight only if your physio is happy with it." };
+    return { key: "lower", note: "Make it a little harder every week or two, as long as Thursday intervals still feel good: add reps, slow the lowering, then move to split squats with the dumbbells and single leg deadlifts with the 25 lb kettlebell." };
+  }
+  const strengthB = (w, pm) => ({ key: "upper", when: pm ? "Between the two runs" : "After the run",
+    ...((w === 10 || w >= 18) && { note: "Keep it light this week." }) });
+  const CORE = "Optional: 15 min core and mobility";
+
+  const weeks = WEEKS.map(([w, tue, thu, pm, sat, sun, total]) => {
+    const base = { week: w, phase: phase(w), totalKm: total };
+    if (w <= 2) {
+      const runs = [quality(tue, "", w), quality(thu, "", w), quality(sat, "", w), long(sun, w)];
+      return { ...base, flexible: true,
+        note: (w === 1 ? "Christmas week" : "New Year's week") + ": run on any four days that suit you, with a rest day between the longer ones",
+        runs, strength: [strengthA(w), strengthB(w, 0), "hips"] };
+    }
+    const thuRuns = [{ ...quality(thu, "Intervals", w), ...(pm && { when: "AM" }) }];
+    if (pm) thuRuns.push({ type: "Easy run", km: pm, pace: easyPace(w), when: "PM", sub: "Four to five hours after the morning run" });
+    return { ...base, days: {
+      mon: { note: CORE },
+      tue: { runs: [{ ...quality(tue, "Tempo", w), when: "AM" }], strength: strengthA(w) },
+      thu: { runs: thuRuns, strength: strengthB(w, pm) },
+      fri: { note: CORE },
+      sat: { runs: [{ type: w === 19 ? "Shakeout" : "Easy run", km: sat, pace: easyPace(w) }], strength: "hips" },
+      sun: { runs: [long(sun, w)] },
+    } };
+  });
+
+  window.PLAN = {
+    title: "Winter plan toward a 1:35 spring half",
+    start: "2026-12-21",      // Monday, week 1
+    raceDate: "2027-05-02",   // Sunday: Toronto Marathon half
+    totalWeeks: 19,
+    strength: {
+      lower: { name: "A · Lower body", when: "Right after the tempo", exercises: [
+        "Goblet squat, 35 lb kettlebell: 3×10",
+        "Romanian deadlift, 35 lb kettlebell: 3×10",
+        "Reverse lunges holding both dumbbells: 3×8 each leg",
+        "Single leg calf raises holding one dumbbell, straight and bent knee: 3×12 each",
+        "Side plank: 2×30 sec each side",
+      ] },
+      upper: { name: "B · Upper body & core", when: "Between the two runs", exercises: [
+        "Push-ups: 3×10 (feet up on a step when easy)",
+        "One arm row, 35 lb kettlebell: 3×10 each side",
+        "Dumbbell overhead press: 3×8 to 12",
+        "Suitcase carry, 35 lb kettlebell: 3×30 m each side",
+        "Dead bugs: 3×10",
+        "Plank: 3×40 sec",
+      ] },
+      hips: { name: "C · Hips & core", when: "After the easy run", exercises: [
+        "Single leg glute bridge: 2×12 each",
+        "Side lying leg raises: 2×15 each",
+        "Bird dogs: 2×10 each side",
+        "Hip mobility: 5 min",
+      ] },
+    },
+    weeks,
+  };
+})();

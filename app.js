@@ -1,0 +1,201 @@
+(() => {
+  "use strict";
+  const P = window.PLAN;
+  const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const STORE = "halfplan.done.v1";
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  // ── dates (local time, no time-zone surprises) ──
+  const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const diffDays = (a, b) => Math.round((b - a) / 864e5);
+  const sameDay = (a, b) => diffDays(a, b) === 0;
+  const fmt = (d, o) => d.toLocaleDateString(undefined, o);
+  const START = parse(P.start);
+  const RACE = parse(P.raceDate);
+  const N = P.totalWeeks;
+  const END = addDays(START, N * 7 - 1);
+  const today = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
+  const clamp = d => d < START ? START : d > END ? END : d;
+  const weekOf = d => Math.floor(diffDays(START, d) / 7) + 1;
+  const dayIdx = d => diffDays(START, d) % 7;
+
+  // ── plan model ──
+  const weekData = n => P.weeks.find(w => w.week === n) || { week: n, days: {} };
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function strengthItem(s, id) {
+    const key = typeof s === "string" ? s : s.key;
+    const base = P.strength[key] || { name: key, exercises: [] };
+    const o = typeof s === "object" ? s : {};
+    return { id, kind: "strength", name: o.name || base.name, when: o.when || base.when, note: o.note,
+      exercises: o.exercises || base.exercises };
+  }
+  const runList = d => d.runs || (d.run ? [d.run] : []);
+  function dayItems(n, i) {
+    const w = weekData(n);
+    if (w.flexible) return [];
+    const d = (w.days || {})[DAYS[i]] || {};
+    const items = [];
+    runList(d).forEach((r, k) => items.push({ id: `w${n}-${DAYS[i]}-run${k}`, kind: "run", ...r }));
+    if (d.strength) items.push(strengthItem(d.strength, `w${n}-${DAYS[i]}-str`));
+    return items;
+  }
+  function weekItems(n) {
+    const w = weekData(n);
+    if (w.flexible) return [
+      ...(w.runs || []).map((r, k) => ({ id: `w${n}-flex-run${k}`, kind: "run", ...r })),
+      ...(w.strength || []).filter(Boolean).map((s, k) => strengthItem(s, `w${n}-flex-str${k}`)),
+    ];
+    return DAYS.flatMap((_, i) => dayItems(n, i));
+  }
+  const allItems = () => Array.from({ length: N }, (_, k) => weekItems(k + 1)).flat();
+
+  // ── storage ──
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { done = {}; }
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(done)); } catch {} };
+  const pct = items => items.length ? Math.round(100 * items.filter(x => done[x.id]).length / items.length) : 0;
+
+  // ── state ──
+  let sel = clamp(today());
+  let view = "day";
+  const $ = id => document.getElementById(id);
+
+  // ── rendering ──
+  function itemHTML(it) {
+    const isDone = !!done[it.id];
+    let body;
+    if (it.kind === "run") {
+      const label = (it.race ? "Race" : "Run") + (it.when ? ` · ${it.when}` : "");
+      body = `<span class="kind${it.race ? " race" : ""}">${label}</span><h3>${esc(it.type || "Run")}</h3>
+        <div class="meta"><b>${esc(it.km)} km</b>${it.pace ? ` · ${esc(it.pace)}` : ""}</div>${it.sub ? `<div class="sub">${esc(it.sub)}</div>` : ""}`;
+    } else {
+      const n = it.exercises.length;
+      const meta = [n && `${n} exercises`, it.when].filter(Boolean).map(esc).join(" · ");
+      body = `<span class="kind str">Strength</span><h3>${esc(it.name)}</h3>${meta ? `<div class="meta">${meta}</div>` : ""}`;
+    }
+    const ex = it.kind === "strength" && view === "day"
+      ? (it.note ? `<p class="snote">${esc(it.note)}</p>` : "") +
+        (it.exercises.length ? `<ul class="ex">${it.exercises.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : "")
+      : "";
+    return `<div class="card"><button class="item${isDone ? " done" : ""}" data-id="${it.id}" role="checkbox" aria-checked="${isDone}">
+      <span class="check">${CHECK}</span><span class="what">${body}</span></button>${ex}</div>`;
+  }
+
+  function dayStatus(n, i) {
+    const items = dayItems(n, i);
+    if (!items.length) return "";
+    const c = items.filter(x => done[x.id]).length;
+    return c === items.length ? "done" : c ? "part" : "todo";
+  }
+
+  function render() {
+    const n = weekOf(sel), w = weekData(n), ws = addDays(START, (n - 1) * 7), t = today();
+    const all = allItems(), wk = weekItems(n);
+
+    $("title").textContent = "Half Plan";
+    const toRace = diffDays(t, RACE);
+    $("planLabel").textContent = toRace > 0 ? `Whole plan · ${toRace} days to race` : toRace === 0 ? "Whole plan · Race day!" : "Whole plan";
+    $("planPct").textContent = `${pct(all)}%`;
+    $("planBar").style.width = `${pct(all)}%`;
+    $("weekPct").textContent = wk.length ? `${wk.filter(x => done[x.id]).length} of ${wk.length}` : "—";
+    $("weekBar").style.width = `${pct(wk)}%`;
+    $("weekTitle").textContent = `Week ${n} of ${N}`;
+    $("weekRange").textContent = [`${fmt(ws, { month: "short", day: "numeric" })} – ${fmt(addDays(ws, 6), { month: "short", day: "numeric" })}`,
+      w.phase, w.totalKm && `${w.totalKm} km`].filter(Boolean).join(" · ");
+    $("prevWeek").disabled = n <= 1;
+    $("nextWeek").disabled = n >= N;
+    $("todayBtn").style.visibility = sameDay(sel, clamp(t)) && view === "day" ? "hidden" : "visible";
+    $("segDay").classList.toggle("on", view === "day");
+    $("segWeek").classList.toggle("on", view === "week");
+
+    $("strip").innerHTML = DAYS.map((_, i) => {
+      const d = addDays(ws, i);
+      const st = w.flexible ? "" : dayStatus(n, i);
+      const cls = ["day-pill", sameDay(d, t) && "today", sameDay(d, sel) && view === "day" && "sel"].filter(Boolean).join(" ");
+      return `<button class="${cls}" data-day="${i}" role="tab" aria-label="${fmt(d, { weekday: "long", month: "long", day: "numeric" })}">
+        <span class="dn">${DAY_NAMES[i]}</span><span class="dd">${d.getDate()}</span><span class="dot ${st}"></span></button>`;
+    }).join("");
+
+    let html = "";
+    if (!all.length) html += `<div class="banner">The training plan hasn't been loaded yet. Add the weeks to <b>plan.js</b>.</div>`;
+    if (t < START && view === "day" && sameDay(sel, START))
+      html += `<div class="banner">The plan starts on ${fmt(START, { weekday: "long", month: "long", day: "numeric" })}: ${diffDays(t, START)} days to go.</div>`;
+
+    if (view === "day") {
+      const isRace = sameDay(sel, RACE);
+      html += `<div class="day-head"><h2>${isRace ? "🏁 Race day" : fmt(sel, { weekday: "long" })}</h2>
+        <p>${fmt(sel, { month: "long", day: "numeric", year: "numeric" })}${sameDay(sel, t) ? " · Today" : ""}</p></div>`;
+      if (w.flexible) {
+        html += `<div class="card note">${esc(w.note || "Flexible week")}. Fit these in on any days you like and tick them off as you go.</div>`;
+        html += wk.map(itemHTML).join("") || restHTML("Nothing planned this week");
+      } else {
+        const items = dayItems(n, dayIdx(sel)), note = ((w.days || {})[DAYS[dayIdx(sel)]] || {}).note;
+        html += items.length ? items.map(itemHTML).join("") : restHTML("Rest day", note);
+      }
+    } else if (w.flexible) {
+      html += `<div class="card note">${esc(w.note || "Flexible week")}</div>` + (wk.map(itemHTML).join("") || restHTML("Nothing planned this week"));
+    } else {
+      html += DAYS.map((_, i) => {
+        const d = addDays(ws, i), items = dayItems(n, i);
+        const rows = items.map(it => itemHTML(it).replace(/^<div class="card">|<\/div>$/g, "")).join("");
+        return `<section class="card week-day${sameDay(d, t) ? " is-today" : ""}"><header>
+          <button data-goto="${i}">${fmt(d, { weekday: "long" })}</button><span>${fmt(d, { month: "short", day: "numeric" })}</span></header>
+          ${rows || `<div class="empty">Rest${(w.days[DAYS[i]] || {}).note ? ` · ${esc(w.days[DAYS[i]].note.replace(/^Optional: /, "optional "))}` : ""}</div>`}</section>`;
+      }).join("");
+    }
+    $("main").innerHTML = html;
+  }
+  const restHTML = (msg, note) => `<div class="card rest"><div class="big">😌</div><h3>${msg}</h3><div>${note ? esc(note) : "Nothing to tick off."}</div></div>`;
+
+  // ── navigation ──
+  const go = d => { sel = clamp(d); render(); };
+  const step = k => view === "day" ? go(addDays(sel, k)) : go(addDays(sel, 7 * k));
+
+  $("prevWeek").onclick = () => go(addDays(sel, -7));
+  $("nextWeek").onclick = () => go(addDays(sel, 7));
+  $("todayBtn").onclick = () => { view = "day"; go(today()); };
+  $("segDay").onclick = () => { view = "day"; render(); };
+  $("segWeek").onclick = () => { view = "week"; render(); };
+  $("strip").onclick = e => {
+    const b = e.target.closest("[data-day]"); if (!b) return;
+    view = "day";
+    go(addDays(START, (weekOf(sel) - 1) * 7 + Number(b.dataset.day)));
+  };
+  $("main").onclick = e => {
+    const g = e.target.closest("[data-goto]");
+    if (g) { view = "day"; go(addDays(START, (weekOf(sel) - 1) * 7 + Number(g.dataset.goto))); scrollTo(0, 0); return; }
+    const b = e.target.closest("[data-id]"); if (!b) return;
+    const id = b.dataset.id;
+    if (done[id]) delete done[id]; else done[id] = true;
+    save();
+    if (navigator.vibrate) navigator.vibrate(10);
+    render();
+  };
+
+  // swipe left/right on the content to change day (or week, in week view)
+  let sx = 0, sy = 0, st = 0;
+  const main = $("main");
+  main.addEventListener("touchstart", e => { const p = e.touches[0]; sx = p.clientX; sy = p.clientY; st = Date.now(); }, { passive: true });
+  main.addEventListener("touchend", e => {
+    const p = e.changedTouches[0], dx = p.clientX - sx, dy = p.clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - st < 800) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") step(-1);
+    if (e.key === "ArrowRight") step(1);
+  });
+
+  // reopen on today's date when the app comes back after a while
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (Date.now() - hiddenAt > 30 * 60e3) { view = "day"; go(today()); }
+  });
+
+  render();
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();

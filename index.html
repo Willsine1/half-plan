@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Half Plan</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Half Plan">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <h1 id="title">Half Plan</h1>
+      <button id="todayBtn" class="pill-btn">Today</button>
+    </div>
+    <div class="progress-block">
+      <div class="progress-label"><span id="planLabel">Plan</span><span id="planPct">0%</span></div>
+      <div class="bar big"><div id="planBar"></div></div>
+    </div>
+    <div class="week-nav">
+      <button id="prevWeek" class="icon-btn" aria-label="Previous week">‹</button>
+      <div class="week-title">
+        <strong id="weekTitle">Week 1</strong>
+        <span id="weekRange"></span>
+      </div>
+      <button id="nextWeek" class="icon-btn" aria-label="Next week">›</button>
+    </div>
+    <div class="progress-block small">
+      <div class="progress-label"><span>This week</span><span id="weekPct">0%</span></div>
+      <div class="bar"><div id="weekBar"></div></div>
+    </div>
+    <div id="strip" class="strip" role="tablist"></div>
+    <div class="seg" role="tablist">
+      <button id="segDay" class="on" role="tab">Day</button>
+      <button id="segWeek" role="tab">Week</button>
+    </div>
+  </header>
+
+  <main id="main"></main>
+
+  <script src="plan.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
