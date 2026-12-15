@@ -7,7 +7,7 @@
   // Training paces from the plan's pace table, by phase
   const easyPace = w => w <= 6 ? "5:35–6:05/km" : "5:30–6:00/km";
   const longPace = w => w <= 4 ? "5:35–6:05/km" : w <= 6 ? "5:25–5:50/km" : w <= 15 ? "5:20–5:45/km" : "5:15–5:40/km";
-  const phase = w => w <= 4 ? "Easy return" : w <= 9 ? "Build" : w <= 11 ? "Chilly checkpoint" : w <= 17 ? "Race specific" : "Taper";
+  const phase = w => w <= 4 ? "Easy return" : w <= 9 ? "Build" : w <= 11 ? "Checkpoint" : w <= 17 ? "Race specific" : "Taper";
 
   // Week-by-week table from the plan. km, or [km, workout]. 0 = off.
   //  wk  Tue tempo                              Thu AM intervals                              PM  Sat  Sun long                                  Total
@@ -21,7 +21,7 @@
     [7,  [9, "4K at 4:45/km"],                   [8, "6×400 m at 4:15/km, 200 m jog"],          4,  7,   14,                                         42],
     [8,  [8, "3×1.5K at 4:40/km, 2 min jog"],    [7, "8×1 min hard, 1 min easy"],              4,  6,   12,                                         37],
     [9,  [10, "5K at 4:40/km"],                  [8, "5×800 m at 4:10/km, 400 m jog"],          5,  7,   15,                                         45],
-    [10, [8, "3K at 4:40/km"],                   [6, "easy with 6 strides"],                   0,  4,   "chilly",                                   41],
+    [10, [8, "3K at 4:40/km"],                   [6, "easy with 6 strides"],                   0,  4,   "checkpoint",                               41],
     [11, [8, "easy with 6 strides"],             [7, "6×400 m relaxed at 4:10/km"],             4,  5,   14,                                         38],
     [12, [11, "6K at 4:35/km"],                  [10, "6×1K at 4:05/km"],                       5,  8,   17,                                         51],
     [13, [11, "3×2K at 4:32/km, 2 min jog"],     [10, "5×1.6K at 4:10/km"],                     6,  9,   [19, "last 5K at 4:35/km"],                 55],
@@ -43,15 +43,15 @@
     return { type, km: v[0], pace: v[1], sub: WU };
   }
   function long(v, w) {
-    if (v === "chilly") return { type: "Race: Chilly Half, Burlington", km: 21.1, race: true,
-      pace: "First 15K at 4:45/km, then race the last 6K", sub: "10:05 AM start" };
+    if (v === "checkpoint") return { type: "Checkpoint run: solo half", km: 21.1,
+      pace: "First 15K at 4:45/km, then race the last 6K", sub: "Run on your own in place of the Chilly Half. Your time sets your May goal." };
     if (v === "race") return { type: "Race day: Toronto half", km: 21.1, race: true,
       pace: "4:32/km to 5K, goal pace 4:30/km to 18K, then whatever is left" };
     if (typeof v === "number") return { type: "Long run", km: v, pace: longPace(w) };
     return { type: "Long run", km: v[0], pace: `${v[1]}, the rest ${longPace(w)}` };
   }
   function strengthA(w) {
-    if (w === 10 || w >= 18) return null; // skipped in Chilly week and the last two weeks
+    if (w === 10 || w >= 18) return null; // skipped in checkpoint week and the last two weeks
     if (w <= 4) return { key: "lower", when: "After the run", note: "Do your physio exercises in place of session A, or session A with bodyweight only if your physio is happy with it." };
     return { key: "lower", note: "Make it a little harder every week or two, as long as Thursday intervals still feel good: add reps, slow the lowering, then move to split squats with the dumbbells and single leg deadlifts with the 25 lb kettlebell." };
   }
