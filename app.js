@@ -73,6 +73,23 @@
   const $ = id => document.getElementById(id);
 
   // ── rendering ──
+  // Which explanations apply to a run, worked out from its type and workout
+  function termsFor(r) {
+    const t = r.type || "", p = r.pace || "", out = [];
+    if (/^Easy run/.test(t)) out.push("easy");
+    if (/^Tempo/.test(t)) out.push("tempo");
+    if (/^Intervals/.test(t) && !/strides/.test(p)) out.push("intervals");
+    if (/hill strides/.test(p)) out.push("hills");
+    else if (/strides/.test(p)) out.push("strides");
+    if (/^Long run/.test(t)) out.push("long");
+    if (/^Shakeout/.test(t)) out.push("shakeout");
+    if (/^Checkpoint/.test(t)) out.push("checkpoint");
+    if (r.sub && /warm-up/.test(r.sub)) out.push("warmup");
+    return out;
+  }
+  const explainHTML = r => termsFor(r).map(k => (P.glossary || {})[k]).filter(Boolean).map(g =>
+    `<details class="explain"><summary>${esc(g.q)}</summary>${g.a.map(x => `<p>${esc(x)}</p>`).join("")}</details>`).join("");
+
   function itemHTML(it) {
     const isDone = !!done[it.id];
     let body;
@@ -88,7 +105,7 @@
       const meta = [n && `${n} exercises`, it.when].filter(Boolean).map(esc).join(" · ");
       body = `<span class="kind str">Strength</span><h3>${esc(it.name)}</h3>${meta ? `<div class="meta">${meta}</div>` : ""}`;
     }
-    const ex = it.kind === "strength" && view === "day"
+    const ex = it.kind === "run" && view === "day" ? explainHTML(it) : it.kind === "strength" && view === "day"
       ? (it.note ? `<p class="snote">${esc(it.note)}</p>` : "") +
         (it.exercises.length ? `<ul class="ex">${it.exercises.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : "")
       : "";

@@ -84,6 +84,45 @@
     start: "2026-12-21",      // Monday, week 1
     raceDate: "2027-05-02",   // Sunday: Toronto Marathon half
     totalWeeks: 19,
+    // Plain-language explanations, shown under runs in the day view.
+    glossary: {
+      easy: { q: "What's an easy run?", a: [
+        "A relaxed, conversational pace: you could talk in full sentences the whole way. It should feel almost too slow.",
+        "Easy running builds your aerobic base with very little strain, and it is most of your weekly km. If in doubt, go slower: running easy days too fast is the most common mistake.",
+      ] },
+      strides: { q: "What are strides?", a: [
+        "Short, smooth speed-ups of about 20 seconds near the end of an easy run, on flat ground. Build up to fast but relaxed, about 90% effort, not a sprint, then ease off.",
+        "Walk or jog for about a minute between each one, so you start the next fully recovered. Strides sharpen your form and leg speed without tiring you.",
+      ] },
+      hills: { q: "What are hill strides?", a: [
+        "Strides run up a moderate hill: about 20 seconds of quick, strong, relaxed running uphill, then walk or jog back down to recover before the next one.",
+        "The hill builds strength and is gentler on the legs than fast running on the flat.",
+      ] },
+      tempo: { q: "What's a tempo run?", a: [
+        "A steady \"comfortably hard\" effort held for the distance shown, for example 3K at 4:50/km. You could say a few words, but not hold a conversation.",
+        "Start with easy running to warm up, run the tempo part at the pace shown, then finish with easy running to cool down. In snow or strong wind, run it by feel: your plan says it should feel like the middle miles of your Oakville half.",
+      ] },
+      intervals: { q: "What are intervals?", a: [
+        "Repeated fast efforts with easy recovery in between. \"6×400 m at 4:15/km, 200 m jog\" means: run 400 m at 4:15/km, jog 200 m slowly, and do that 6 times.",
+        "They are faster than tempo pace, hard but controlled: your last rep should be as fast as your first. Warm up and cool down with easy running. On icy days, your plan says to do them on a treadmill at 1% incline.",
+      ] },
+      long: { q: "What's a long run?", a: [
+        "Your longest run of the week, run mostly at an easy, steady pace. It builds the endurance to hold your pace for the full 21.1 km.",
+        "When part of it has a faster pace, run only that part at that pace and the rest easy. Your plan suggests a loop past home or the truck so you can change a wet layer or grab a drink.",
+      ] },
+      warmup: { q: "What do warm-up and cool-down mean?", a: [
+        "Easy running before and after the hard part of a session. The warm-up gets your legs and breathing ready; the cool-down helps you recover.",
+        "The distance shown includes them. For example, an 8 km tempo with 3K at 4:50/km is about 5 km of easy running around the 3 km tempo.",
+      ] },
+      shakeout: { q: "What's a shakeout run?", a: [
+        "A short, very easy run the day before a race, just to loosen your legs. Keep it gentle: nothing you do now will add fitness, so the aim is to feel fresh.",
+      ] },
+      checkpoint: { q: "What's the checkpoint run for?", a: [
+        "It stands in for the Chilly Half as a check on your fitness. Run the first 15K at 4:45/km, then race the last 6K as hard as you can hold.",
+        "Your finish time tells you which goal to race for in May: 1:35, 1:38 or 1:40.",
+      ] },
+    },
+
     strength: {
       lower: { name: "A · Lower body", when: "Right after the tempo", exercises: [
         "Goblet squat, 35 lb kettlebell: 3×10",

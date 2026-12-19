@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app's files on the device.
 // Change VERSION whenever you upload new files, so phones pick them up.
-const VERSION = "halfplan-v3";
+const VERSION = "halfplan-v4";
 const FILES = ["./", "index.html", "styles.css", "app.js", "plan.js", "manifest.webmanifest",
   "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 
