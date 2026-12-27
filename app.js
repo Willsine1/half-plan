@@ -44,13 +44,27 @@
       items.push(strengthItem(st, `w${n}-${DAYS[i]}-str${k ? k + 1 : ""}`)));
     return items;
   }
+  function fitItems(n) {
+    const f = weekData(n).fitness;
+    return f ? Array.from({ length: f.count }, (_, k) => ({ id: `w${n}-fit${k}`, kind: "strength",
+      name: `Fitness+ workout ${k + 1}`, exercises: [] })) : [];
+  }
   function weekItems(n) {
     const w = weekData(n);
     if (w.flexible) return [
       ...(w.runs || []).map((r, k) => ({ id: `w${n}-flex-run${k}`, kind: "run", ...r })),
       ...(w.strength || []).filter(Boolean).map((s, k) => strengthItem(s, `w${n}-flex-str${k}`)),
+      ...fitItems(n),
     ];
-    return DAYS.flatMap((_, i) => dayItems(n, i));
+    return [...DAYS.flatMap((_, i) => dayItems(n, i)), ...fitItems(n)];
+  }
+  // One card with the week's Fitness+ checklist
+  function fitHTML(n) {
+    const items = fitItems(n); if (!items.length) return "";
+    const f = weekData(n).fitness, c = items.filter(x => done[x.id]).length;
+    const info = view === "day" ? `<p class="fit-info">${esc(P.fitnessPick)}</p>${P.strengthRule ? `<p class="fit-info">${esc(P.strengthRule)}</p>` : ""}` : "";
+    return `<section class="card week-day"><header><b>Fitness+ this week</b><span>${c} of ${items.length}</span></header>
+      ${f.note ? `<p class="snote fit-note">${esc(f.note)}</p>` : ""}${info}${items.map(it => strip(itemHTML(it))).join("")}</section>`;
   }
   // Optional morning walks: not part of any progress bar or day status
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -166,19 +180,19 @@
       html += walkHTML(sel);
       if (w.flexible) {
         html += `<div class="card note">${esc(w.note || "Flexible week")}. Fit these in on any days you like and tick them off as you go.</div>`;
-        html += wkAll.map(itemHTML).join("") || restHTML("Nothing planned this week");
+        html += wkAll.filter(x => !/-fit\d+$/.test(x.id)).map(itemHTML).join("");
       } else {
         const items = dayItems(n, dayIdx(sel)), note = ((w.days || {})[DAYS[dayIdx(sel)]] || {}).note;
-        html += items.length ? items.map(itemHTML).join("") : restHTML("Rest day", note);
+        html += items.length ? items.map(itemHTML).join("") : restHTML("Rest day", note || (fitItems(n).length ? "No run today. A good day for a Fitness+ workout." : ""));
       }
+      html += fitHTML(n);
     } else if (w.flexible) {
-      html += `<div class="card note">${esc(w.note || "Flexible week")}</div>` + (wkAll.map(itemHTML).join("") || restHTML("Nothing planned this week"));
+      html += `<div class="card note">${esc(w.note || "Flexible week")}</div>` + wkAll.filter(x => !/-fit\d+$/.test(x.id)).map(itemHTML).join("") + fitHTML(n);
       html += `<section class="card week-day"><header><b>Morning walks (optional)</b></header>${DAYS.map((_, i) => {
         const d = addDays(ws, i);
         return strip(walkHTML(d, fmt(d, { weekday: "long", month: "short", day: "numeric" })));
       }).join("")}</section>`;
     } else {
-      if (P.strengthNote) html += `<div class="card note">${esc(P.strengthNote)}</div>`;
       html += DAYS.map((_, i) => {
         const d = addDays(ws, i), items = dayItems(n, i);
         const walk = strip(walkHTML(d));
@@ -186,7 +200,7 @@
         return `<section class="card week-day${sameDay(d, t) ? " is-today" : ""}"><header>
           <button data-goto="${i}">${fmt(d, { weekday: "long" })}</button><span>${fmt(d, { month: "short", day: "numeric" })}</span></header>
           ${walk}${rows || `<div class="empty">Rest${(w.days[DAYS[i]] || {}).note ? ` · ${esc(w.days[DAYS[i]].note.replace(/^Optional: /, "optional "))}` : ""}</div>`}</section>`;
-      }).join("");
+      }).join("") + fitHTML(n);
     }
     $("main").innerHTML = html;
   }

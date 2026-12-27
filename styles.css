@@ -156,3 +156,9 @@ main { padding-bottom: 40px; touch-action: pan-y; }
 }
 .explain[open] summary::before { content: "×"; }
 .explain p { margin: 0 0 10px; font-size: 15px; color: var(--text); -webkit-user-select: text; user-select: text; }
+
+.spick { margin: 12px 0 0 58px; font-size: 15px; }
+.ex.in { margin: 0 0 6px; }
+
+.fit-info { margin: 0 0 8px; font-size: 15px; color: var(--muted); }
+.fit-note { margin: 4px 0 10px; }
