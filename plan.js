@@ -44,37 +44,50 @@
   }
   function long(v, w) {
     if (v === "checkpoint") return { type: "Checkpoint run: solo half", km: 21.1,
-      pace: "First 15K at 4:45/km, then race the last 6K", sub: "Run on your own in place of the Chilly Half. Your time sets your May goal." };
+      pace: "First 15K at 4:45/km, then race the last 6K", sub: "Run on your own. Your time sets your May goal." };
     if (v === "race") return { type: "Race day: Toronto half", km: 21.1, race: true,
       pace: "4:32/km to 5K, goal pace 4:30/km to 18K, then whatever is left" };
     if (typeof v === "number") return { type: "Long run", km: v, pace: longPace(w) };
     return { type: "Long run", km: v[0], pace: `${v[1]}, the rest ${longPace(w)}` };
   }
-  function strengthA(w) {
-    if (w === 10 || w >= 18) return null; // skipped in checkpoint week and the last two weeks
-    if (w <= 4) return { key: "lower", when: "After the run", note: "Do your physio exercises in place of session A, or session A with bodyweight only if your physio is happy with it." };
-    return { key: "lower", note: "Make it a little harder every week or two, as long as Thursday intervals still feel good: add reps, slow the lowering, then move to split squats with the dumbbells and single leg deadlifts with the 25 lb kettlebell." };
+  // ── Strength: Apple Fitness+ (from the revised plan) ──
+  // Strength for Runners order: which series week (1–4) each plan week uses.
+  const SFR = { 3: 1, 4: 2, 5: 3, 6: 4, 7: 1, 8: 2, 9: 3, 11: 1, 12: 2, 13: 3, 14: 4, 15: 4, 16: 4, 17: 4 };
+  const pass = w => w <= 6 ? "1st time through" : w <= 9 ? "2nd time through" : w <= 14 ? "3rd time through" : "repeating its week 4";
+  const taper = w => w >= 18;
+  function sfr(w, k, when) {
+    if (!SFR[w]) return null;
+    return { key: "sfr", when, detail: `Series week ${SFR[w]}, workout ${k} of 2 · ${pass(w)}`,
+      ...(w <= 4 && { note: "Weeks 3 and 4: do its leg work with bodyweight or light dumbbells unless your physio is happy with more." }) };
   }
-  const strengthB = (w, pm) => ({ key: "upper", when: pm ? "Between the two runs" : "After the run",
-    ...((w === 10 || w >= 18) && { note: "Keep it light this week." }) });
-  const CORE = "Optional: 15 min core and mobility";
+  function monday(w) {
+    if (w === 10) return { key: "upper", note: "Checkpoint week: Upper Body only." };
+    if (taper(w)) return { key: "upperCore", length: "20 min", note: "Taper: keep it to 20 minutes." };
+    return { key: "total", ...(w >= 11 && { note: "Make it a little harder every week or two, as long as your Thursday intervals still feel good." }) };
+  }
+  const wednesday = w => taper(w) ? { key: "upperCore", length: "20 min", note: "Taper: keep it to 20 minutes." } : "upper";
+  const friday = w => (w === 10 || taper(w)) ? null : "upperCore";
+  const saturday = w => (w === 10 || taper(w)) ? null : "core";
 
+  const FLEX_PICK = "Any day that suits you. It stays off your legs, alongside your physio exercises.";
   const weeks = WEEKS.map(([w, tue, thu, pm, sat, sun, total]) => {
     const base = { week: w, phase: phase(w), totalKm: total };
     if (w <= 2) {
       const runs = [quality(tue, "", w), quality(thu, "", w), quality(sat, "", w), long(sun, w)];
       return { ...base, flexible: true,
-        note: (w === 1 ? "Christmas week" : "New Year's week") + ": run on any four days that suit you, with a rest day between the longer ones",
-        runs, strength: [strengthA(w), strengthB(w, 0), "hips"] };
+        note: (w === 1 ? "Christmas week" : "New Year's week") + ": run on any four days that suit you, with a rest day between the longer ones. Keep up your physio exercises, plus Upper Body or Core workouts on two or three days",
+        runs, strength: [1, 2, 3].map(k => ({ key: "upperCore", pick: FLEX_PICK,
+          ...(k === 3 && { optional: true, detail: "Third workout, if it suits you" }) })) };
     }
     const thuRuns = [{ ...quality(thu, "Intervals", w), ...(pm && { when: "AM" }) }];
     if (pm) thuRuns.push({ type: "Easy run", km: pm, pace: easyPace(w), when: "PM", sub: "Four to five hours after the morning run" });
     return { ...base, days: {
-      mon: { note: CORE },
-      tue: { runs: [{ ...quality(tue, "Tempo", w), when: "AM" }], strength: strengthA(w) },
-      thu: { runs: thuRuns, strength: strengthB(w, pm) },
-      fri: { note: CORE },
-      sat: { runs: [{ type: w === 19 ? "Shakeout" : "Easy run", km: sat, pace: easyPace(w) }], strength: "hips" },
+      mon: { strength: monday(w) },
+      tue: { runs: [{ ...quality(tue, "Tempo", w), when: "AM" }], strength: sfr(w, 1, "Right after the run") },
+      wed: { strength: wednesday(w) },
+      thu: { runs: thuRuns, strength: sfr(w, 2, pm ? "Between the two runs" : "After the run") },
+      fri: { strength: friday(w) },
+      sat: { runs: [{ type: w === 19 ? "Shakeout" : "Easy run", km: sat, pace: easyPace(w) }], strength: saturday(w) },
       sun: { runs: [long(sun, w)] },
     } };
   });
@@ -118,33 +131,25 @@
         "A short, very easy run the day before a race, just to loosen your legs. Keep it gentle: nothing you do now will add fitness, so the aim is to feel fresh.",
       ] },
       checkpoint: { q: "What's the checkpoint run for?", a: [
-        "It stands in for the Chilly Half as a check on your fitness. Run the first 15K at 4:45/km, then race the last 6K as hard as you can hold.",
+        "A check on your fitness, run on your own. Run the first 15K at 4:45/km, then race the last 6K as hard as you can hold.",
         "Your finish time tells you which goal to race for in May: 1:35, 1:38 or 1:40.",
       ] },
     },
 
+    // All strength work is Apple Fitness+, at home with your dumbbells, kettlebells and a mat.
+    strengthRule: "Stop each set with 2 or 3 good reps left. Where a workout calls for heavier dumbbells than yours, slow each rep down or use a kettlebell.",
+    strengthNote: "Your physiotherapist's exercises come first: run this week of strength work past them. If your legs feel heavy on a Tuesday or Thursday, drop Monday's leg work first.",
     strength: {
-      lower: { name: "A · Lower body", when: "Right after the tempo", exercises: [
-        "Goblet squat, 35 lb kettlebell: 3×10",
-        "Romanian deadlift, 35 lb kettlebell: 3×10",
-        "Reverse lunges holding both dumbbells: 3×8 each leg",
-        "Single leg calf raises holding one dumbbell, straight and bent knee: 3×12 each",
-        "Side plank: 2×30 sec each side",
-      ] },
-      upper: { name: "B · Upper body & core", when: "Between the two runs", exercises: [
-        "Push-ups: 3×10 (feet up on a step when easy)",
-        "One arm row, 35 lb kettlebell: 3×10 each side",
-        "Dumbbell overhead press: 3×8 to 12",
-        "Suitcase carry, 35 lb kettlebell: 3×30 m each side",
-        "Dead bugs: 3×10",
-        "Plank: 3×40 sec",
-      ] },
-      hips: { name: "C · Hips & core", when: "After the easy run", exercises: [
-        "Single leg glute bridge: 2×12 each",
-        "Side lying leg raises: 2×15 each",
-        "Bird dogs: 2×10 each side",
-        "Hip mobility: 5 min",
-      ] },
+      total: { name: "Fitness+ Strength · Total Body", length: "20–30 min",
+        pick: "Monday is the only one of these with leg work, so keep it moderate: the tempo is tomorrow morning." },
+      upper: { name: "Fitness+ Strength · Upper Body", length: "20–30 min",
+        pick: "Stays off your legs, with Thursday's intervals coming next." },
+      upperCore: { name: "Fitness+ Strength · Upper Body or Core", length: "20–30 min",
+        pick: "Stays off your legs. Never do heavy legs on Friday or Saturday, before your long run." },
+      sfr: { name: "Strength for Runners", length: "21 min",
+        pick: "Fitness+ series with Kim and Kyle, using a mat and dumbbells: eight workouts over 4 weeks, two a week. Do them in order, so the leg work lands on your hard days and the next day stays easy." },
+      core: { name: "Core", length: "10–15 min", when: "After the run", optional: true,
+        pick: "A Fitness+ Core workout, or single leg glute bridges, side lying leg raises and bird dogs. Skip it any week you feel tired." },
     },
     weeks,
 

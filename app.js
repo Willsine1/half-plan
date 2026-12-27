@@ -30,7 +30,8 @@
     const base = P.strength[key] || { name: key, exercises: [] };
     const o = typeof s === "object" ? s : {};
     return { id, kind: "strength", name: o.name || base.name, when: o.when || base.when, note: o.note,
-      exercises: o.exercises || base.exercises };
+      length: o.length || base.length, pick: o.pick || base.pick, planName: base.planName, detail: o.detail,
+      optional: !!(o.optional || base.optional), exercises: o.exercises || base.exercises || [] };
   }
   const runList = d => d.runs || (d.run ? [d.run] : []);
   function dayItems(n, i) {
@@ -60,6 +61,7 @@
   const walkHTML = (d, title) => { const it = walkFor(d, title); return it ? itemHTML(it) : ""; };
   const strip = h => h.replace(/^<div class="card">|<\/div>$/g, "");
   const allItems = () => Array.from({ length: N }, (_, k) => weekItems(k + 1)).flat();
+  const req = items => items.filter(x => !x.optional);
 
   // ── storage ──
   let done = {};
@@ -101,20 +103,23 @@
       body = `<span class="kind${it.race ? " race" : ""}">${label}</span><h3>${esc(it.type || "Run")}</h3>
         <div class="meta"><b>${esc(it.km)} km</b>${it.pace ? ` · ${esc(it.pace)}` : ""}</div>${it.sub ? `<div class="sub">${esc(it.sub)}</div>` : ""}`;
     } else {
-      const n = it.exercises.length;
-      const meta = [n && `${n} exercises`, it.when].filter(Boolean).map(esc).join(" · ");
-      body = `<span class="kind str">Strength</span><h3>${esc(it.name)}</h3>${meta ? `<div class="meta">${meta}</div>` : ""}`;
+      const meta = [it.length && `<b>${esc(it.length)}</b>`, esc(it.when)].filter(Boolean).join(" · ");
+      body = `<span class="kind str">Strength${it.optional ? " · optional" : ""}</span><h3>${esc(it.name)}</h3>${meta ? `<div class="meta">${meta}</div>` : ""}${it.detail ? `<div class="sub">${esc(it.detail)}</div>` : ""}`;
     }
     const ex = it.kind === "run" && view === "day" ? explainHTML(it) : it.kind === "strength" && view === "day"
-      ? (it.note ? `<p class="snote">${esc(it.note)}</p>` : "") +
-        (it.exercises.length ? `<ul class="ex">${it.exercises.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : "")
+      ? (it.pick ? `<p class="spick">${esc(it.pick)}</p>` : "") +
+        (it.note ? `<p class="snote">${esc(it.note)}</p>` : "") +
+        (P.strengthRule && it.pick ? `<p class="spick">${esc(P.strengthRule)}</p>` : "") +
+        (it.exercises.length ? (it.pick
+          ? `<details class="explain"><summary>Or do the plan's ${esc(it.planName || "session")}</summary><ul class="ex in">${it.exercises.map(e => `<li>${esc(e)}</li>`).join("")}</ul></details>`
+          : `<ul class="ex">${it.exercises.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`) : "")
       : "";
-    return `<div class="card"><button class="item${it.kind === "walk" ? " walk" : ""}${isDone ? " done" : ""}" data-id="${it.id}" role="checkbox" aria-checked="${isDone}">
+    return `<div class="card"><button class="item${it.kind === "walk" || it.optional ? " walk" : ""}${isDone ? " done" : ""}" data-id="${it.id}" role="checkbox" aria-checked="${isDone}">
       <span class="check">${CHECK}</span><span class="what">${body}</span></button>${ex}</div>`;
   }
 
   function dayStatus(n, i) {
-    const items = dayItems(n, i);
+    const items = req(dayItems(n, i));
     if (!items.length) return "";
     const c = items.filter(x => done[x.id]).length;
     return c === items.length ? "done" : c ? "part" : "todo";
@@ -122,7 +127,7 @@
 
   function render() {
     const n = weekOf(sel), w = weekData(n), ws = addDays(START, (n - 1) * 7), t = today();
-    const all = allItems(), wk = weekItems(n);
+    const all = req(allItems()), wkAll = weekItems(n), wk = req(wkAll);
 
     $("title").textContent = "Half Plan";
     const toRace = diffDays(t, RACE);
@@ -162,18 +167,19 @@
       html += walkHTML(sel);
       if (w.flexible) {
         html += `<div class="card note">${esc(w.note || "Flexible week")}. Fit these in on any days you like and tick them off as you go.</div>`;
-        html += wk.map(itemHTML).join("") || restHTML("Nothing planned this week");
+        html += wkAll.map(itemHTML).join("") || restHTML("Nothing planned this week");
       } else {
         const items = dayItems(n, dayIdx(sel)), note = ((w.days || {})[DAYS[dayIdx(sel)]] || {}).note;
         html += items.length ? items.map(itemHTML).join("") : restHTML("Rest day", note);
       }
     } else if (w.flexible) {
-      html += `<div class="card note">${esc(w.note || "Flexible week")}</div>` + (wk.map(itemHTML).join("") || restHTML("Nothing planned this week"));
+      html += `<div class="card note">${esc(w.note || "Flexible week")}</div>` + (wkAll.map(itemHTML).join("") || restHTML("Nothing planned this week"));
       html += `<section class="card week-day"><header><b>Morning walks (optional)</b></header>${DAYS.map((_, i) => {
         const d = addDays(ws, i);
         return strip(walkHTML(d, fmt(d, { weekday: "long", month: "short", day: "numeric" })));
       }).join("")}</section>`;
     } else {
+      if (P.strengthNote) html += `<div class="card note">${esc(P.strengthNote)}</div>`;
       html += DAYS.map((_, i) => {
         const d = addDays(ws, i), items = dayItems(n, i);
         const walk = strip(walkHTML(d));
