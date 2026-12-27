@@ -30,7 +30,7 @@
     const base = P.strength[key] || { name: key, exercises: [] };
     const o = typeof s === "object" ? s : {};
     return { id, kind: "strength", name: o.name || base.name, when: o.when || base.when, note: o.note,
-      length: o.length || base.length, pick: o.pick || base.pick, planName: base.planName, detail: o.detail,
+      length: o.length || base.length, pick: o.pick || base.pick, fitness: !!base.fitness, detail: o.detail || base.detail,
       optional: !!(o.optional || base.optional), exercises: o.exercises || base.exercises || [] };
   }
   const runList = d => d.runs || (d.run ? [d.run] : []);
@@ -40,7 +40,8 @@
     const d = (w.days || {})[DAYS[i]] || {};
     const items = [];
     runList(d).forEach((r, k) => items.push({ id: `w${n}-${DAYS[i]}-run${k}`, kind: "run", ...r }));
-    if (d.strength) items.push(strengthItem(d.strength, `w${n}-${DAYS[i]}-str`));
+    [].concat(d.strength || []).filter(Boolean).forEach((st, k) =>
+      items.push(strengthItem(st, `w${n}-${DAYS[i]}-str${k ? k + 1 : ""}`)));
     return items;
   }
   function weekItems(n) {
@@ -109,10 +110,8 @@
     const ex = it.kind === "run" && view === "day" ? explainHTML(it) : it.kind === "strength" && view === "day"
       ? (it.pick ? `<p class="spick">${esc(it.pick)}</p>` : "") +
         (it.note ? `<p class="snote">${esc(it.note)}</p>` : "") +
-        (P.strengthRule && it.pick ? `<p class="spick">${esc(P.strengthRule)}</p>` : "") +
-        (it.exercises.length ? (it.pick
-          ? `<details class="explain"><summary>Or do the plan's ${esc(it.planName || "session")}</summary><ul class="ex in">${it.exercises.map(e => `<li>${esc(e)}</li>`).join("")}</ul></details>`
-          : `<ul class="ex">${it.exercises.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`) : "")
+        (P.strengthRule && it.fitness ? `<p class="spick">${esc(P.strengthRule)}</p>` : "") +
+        (it.exercises.length ? `<ul class="ex">${it.exercises.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : "")
       : "";
     return `<div class="card"><button class="item${it.kind === "walk" || it.optional ? " walk" : ""}${isDone ? " done" : ""}" data-id="${it.id}" role="checkbox" aria-checked="${isDone}">
       <span class="check">${CHECK}</span><span class="what">${body}</span></button>${ex}</div>`;

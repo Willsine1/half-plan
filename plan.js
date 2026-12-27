@@ -67,7 +67,13 @@
   }
   const wednesday = w => taper(w) ? { key: "upperCore", length: "20 min", note: "Taper: keep it to 20 minutes." } : "upper";
   const friday = w => (w === 10 || taper(w)) ? null : "upperCore";
-  const saturday = w => (w === 10 || taper(w)) ? null : "core";
+  // The original plan's sessions A, B and C, done as well as the Fitness+ workouts
+  function sessionA(w) {
+    if (w === 10 || w >= 18) return null; // skipped in checkpoint week and the last two weeks
+    if (w <= 4) return { key: "A", when: "After the run", note: "Weeks 1 to 4: do your physio exercises in place of session A, or session A with bodyweight only if your physio is happy with it." };
+    return { key: "A", note: "Make it a little harder every week or two, as long as your Thursday intervals still feel good: add reps, slow the lowering, then move to split squats with the dumbbells and single leg deadlifts with the 25 lb kettlebell." };
+  }
+  const sessionB = (w, when) => ({ key: "B", when, ...((w === 10 || w >= 18) && { note: "Keep it light this week." }) });
 
   const FLEX_PICK = "Any day that suits you. It stays off your legs, alongside your physio exercises.";
   const weeks = WEEKS.map(([w, tue, thu, pm, sat, sun, total]) => {
@@ -76,18 +82,19 @@
       const runs = [quality(tue, "", w), quality(thu, "", w), quality(sat, "", w), long(sun, w)];
       return { ...base, flexible: true,
         note: (w === 1 ? "Christmas week" : "New Year's week") + ": run on any four days that suit you, with a rest day between the longer ones. Keep up your physio exercises, plus Upper Body or Core workouts on two or three days",
-        runs, strength: [1, 2, 3].map(k => ({ key: "upperCore", pick: FLEX_PICK,
-          ...(k === 3 && { optional: true, detail: "Third workout, if it suits you" }) })) };
+        runs, strength: [...[1, 2, 3].map(k => ({ key: "upperCore", pick: FLEX_PICK,
+          ...(k === 3 && { optional: true, detail: "Third workout, if it suits you" }) })),
+          sessionA(w), sessionB(w, "After a run"), "C"] };
     }
     const thuRuns = [{ ...quality(thu, "Intervals", w), ...(pm && { when: "AM" }) }];
     if (pm) thuRuns.push({ type: "Easy run", km: pm, pace: easyPace(w), when: "PM", sub: "Four to five hours after the morning run" });
     return { ...base, days: {
       mon: { strength: monday(w) },
-      tue: { runs: [{ ...quality(tue, "Tempo", w), when: "AM" }], strength: sfr(w, 1, "Right after the run") },
+      tue: { runs: [{ ...quality(tue, "Tempo", w), when: "AM" }], strength: [sfr(w, 1, "Right after the run"), sessionA(w)] },
       wed: { strength: wednesday(w) },
-      thu: { runs: thuRuns, strength: sfr(w, 2, pm ? "Between the two runs" : "After the run") },
+      thu: { runs: thuRuns, strength: [sfr(w, 2, pm ? "Between the two runs" : "After the run"), sessionB(w, pm ? "Between the two runs" : "After the run")] },
       fri: { strength: friday(w) },
-      sat: { runs: [{ type: w === 19 ? "Shakeout" : "Easy run", km: sat, pace: easyPace(w) }], strength: saturday(w) },
+      sat: { runs: [{ type: w === 19 ? "Shakeout" : "Easy run", km: sat, pace: easyPace(w) }], strength: "C" },
       sun: { runs: [long(sun, w)] },
     } };
   });
@@ -140,16 +147,42 @@
     strengthRule: "Stop each set with 2 or 3 good reps left. Where a workout calls for heavier dumbbells than yours, slow each rep down or use a kettlebell.",
     strengthNote: "Your physiotherapist's exercises come first: run this week of strength work past them. If your legs feel heavy on a Tuesday or Thursday, drop Monday's leg work first.",
     strength: {
-      total: { name: "Fitness+ Strength · Total Body", length: "20–30 min",
+      total: { fitness: true, name: "Fitness+ Strength · Total Body", length: "20–30 min",
         pick: "Monday is the only one of these with leg work, so keep it moderate: the tempo is tomorrow morning." },
-      upper: { name: "Fitness+ Strength · Upper Body", length: "20–30 min",
+      upper: { fitness: true, name: "Fitness+ Strength · Upper Body", length: "20–30 min",
         pick: "Stays off your legs, with Thursday's intervals coming next." },
-      upperCore: { name: "Fitness+ Strength · Upper Body or Core", length: "20–30 min",
+      upperCore: { fitness: true, name: "Fitness+ Strength · Upper Body or Core", length: "20–30 min",
         pick: "Stays off your legs. Never do heavy legs on Friday or Saturday, before your long run." },
-      sfr: { name: "Strength for Runners", length: "21 min",
+      sfr: { fitness: true, name: "Strength for Runners", length: "21 min",
         pick: "Fitness+ series with Kim and Kyle, using a mat and dumbbells: eight workouts over 4 weeks, two a week. Do them in order, so the leg work lands on your hard days and the next day stays easy." },
-      core: { name: "Core", length: "10–15 min", when: "After the run", optional: true,
-        pick: "A Fitness+ Core workout, or single leg glute bridges, side lying leg raises and bird dogs. Skip it any week you feel tired." },
+      // Original plan sessions (the first version of the plan)
+      A: { name: "Session A · Lower body", when: "Right after the tempo", detail: "From the original plan",
+        pick: "Uses your dumbbells, the 25 and 35 lb kettlebells and bodyweight. With 15 lb dumbbells, do the top of the rep range or lower each rep over 3 seconds. Stop each set with 2 or 3 good reps left.",
+        exercises: [
+          "Goblet squat, 35 lb kettlebell: 3×10",
+          "Romanian deadlift, 35 lb kettlebell: 3×10",
+          "Reverse lunges holding both dumbbells: 3×8 each leg",
+          "Single leg calf raises holding one dumbbell, straight and bent knee: 3×12 each",
+          "Side plank: 2×30 sec each side",
+        ] },
+      B: { name: "Session B · Upper body & core", detail: "From the original plan",
+        pick: "Stop each set with 2 or 3 good reps left.",
+        exercises: [
+          "Push-ups: 3×10 (feet up on a step when easy)",
+          "One arm row, 35 lb kettlebell: 3×10 each side",
+          "Dumbbell overhead press: 3×8 to 12",
+          "Suitcase carry, 35 lb kettlebell: 3×30 m each side",
+          "Dead bugs: 3×10",
+          "Plank: 3×40 sec",
+        ] },
+      C: { name: "Session C · Hips & core", when: "After the easy run", length: "About 15 min", detail: "From the original plan",
+        pick: "This also covers the new plan's optional Saturday core. Never do heavy legs on Saturday, the day before your long run.",
+        exercises: [
+          "Single leg glute bridge: 2×12 each",
+          "Side lying leg raises: 2×15 each",
+          "Bird dogs: 2×10 each side",
+          "Hip mobility: 5 min",
+        ] },
     },
     weeks,
 
